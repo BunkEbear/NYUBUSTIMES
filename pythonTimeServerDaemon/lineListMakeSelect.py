@@ -3,7 +3,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 
-def kmz_route_points(path, stop_names=None, max_dist_m=40.0, eps_m=0.5):
+def kmz_route_points(path, stop_name=None, max_dist_m=40.0, eps_m=0.5):
     """
     Open a KMZ (or plain KML) route file and return ONE ordered list of every
     critical point along the route, start to end, with stop names interspersed.
@@ -50,15 +50,18 @@ def kmz_route_points(path, stop_names=None, max_dist_m=40.0, eps_m=0.5):
         name = el.text.strip() if el is not None and el.text else ""
         pt = pm.find(".//k:Point/k:coordinates", ns)
         ls = pm.find(".//k:LineString/k:coordinates", ns)
+        ring = pm.find(".//k:Polygon//k:LinearRing/k:coordinates", ns)
         if pt is not None:
             x, y = map(float, pt.text.strip().split(",")[:2])
             stops.append((name, (x, y)))
         elif ls is not None:
             lines.append([tuple(map(float, c.split(",")[:2])) for c in ls.text.split()])
+        elif ring is not None:
+            lines.append([tuple(map(float, c.split(",")[:2])) for c in ring.text.split()])
 
-    if stop_names is not None:
-        wanted = {n.strip().casefold() for n in stop_names}
-        stops = [s for s in stops if s[0].casefold() in wanted]
+    if stop_name is not None:
+        wanted = stop_name.strip().casefold()
+        stops = [s for s in stops if s[0].casefold() == wanted]
 
     # --- geometry (local flat-earth meters; fine at city scale) --------------
     pts = [c for line in lines for c in line]

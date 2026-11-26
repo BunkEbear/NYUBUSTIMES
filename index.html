@@ -1,33 +1,135 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="styles.css">
-        <script src="https://cdn.jsdelivr.net/npm/protobufjs@7.4.0/dist/protobuf.min.js"></script>
-        <script defer src="app.js"></script>
-    </head>
-
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6 Metro Tech Center</title>
+<style>
+  :root {
+    --bg: #000;
+    --card: #2b2b2b;
+    --text: #f2f2f2;
+    --muted: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  body { padding: 2vw; }
+  #list {
+    display: flex;
+    flex-direction: column;
+    gap: 2vw;
+    width: 100%;
+  }
+  .bus {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 20px 28px;
+  }
+  .dot {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    font-weight: 700;
+    color: #000;
+  }
+  .time {
+    font-size: 40px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .time small {
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 6px;
+  }
+  #status {
+    text-align: center;
+    color: var(--muted);
+    padding: 24px;
+  }
+</style>
+</head>
 <body>
+<div id="list"></div>
+<div id="status">Loading…</div>
 
-    <header class="header text" id="station-header">
-        <div class="header-stations" id="header-stations"></div>
-        <div class="header-right">
-            <span class="header-day" id="station-day"></span>
-            <span class="header-direction" id="station-direction"></span>
-        </div>
-    </header>
+<script>
+  const API_URL = "https://apidm-bus.crabart.online/6-Metro-Tech-Center.json";
+  const REFRESH_MS = 15000;
 
+  const list = document.getElementById("list");
+  const status = document.getElementById("status");
 
-    <div class="list text" id="train-list">
-        <!--
-        <div class="member text">
-            <img class="emblem" src="assets/q.png">
-            <div class="direction text">UPTOWN</div>
-            <div class="time text">10 min</div>
-        </div>
-        -->
-    </div>
+  function formatTime(min) {
+    if (min < 1) return { value: "<1", unit: "min" };
+    return { value: String(Math.round(min)), unit: "min" };
+  }
 
+  function render(data) {
+    const buses = [];
+    for (const route of data.routes || []) {
+      for (const t of route.busTimes || []) {
+        buses.push({ name: route.name, color: route.colorHexCode, time: t });
+      }
+    }
+    buses.sort((a, b) => a.time - b.time);
+
+    list.replaceChildren(...buses.map(b => {
+      const row = document.createElement("div");
+      row.className = "bus";
+
+      const dot = document.createElement("div");
+      dot.className = "dot";
+      dot.style.background = b.color;
+      dot.textContent = b.name.replace(/^Route\s+/i, "");
+      dot.title = b.name;
+
+      const time = document.createElement("div");
+      time.className = "time";
+      const f = formatTime(b.time);
+      time.textContent = f.value;
+      const unit = document.createElement("small");
+      unit.textContent = f.unit;
+      time.appendChild(unit);
+
+      row.append(dot, time);
+      return row;
+    }));
+
+    const updated = data.updated ? new Date(data.updated).toLocaleTimeString() : "";
+    status.textContent = buses.length
+      ? (updated ? "Updated " + updated : "")
+      : "No buses incoming";
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(API_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      render(await res.json());
+    } catch (err) {
+      status.textContent = "Couldn’t load bus times. Retrying…";
+      console.error(err);
+    }
+  }
+
+  load();
+  setInterval(load, REFRESH_MS);
+</script>
 </body>
 </html>

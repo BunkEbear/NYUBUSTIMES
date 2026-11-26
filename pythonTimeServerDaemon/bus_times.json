@@ -1,0 +1,28 @@
+{
+  "updated": "2026-11-24T00:48:11.454022+00:00",
+  "stops": {
+    "Gramercy Green": {
+      "routes": [
+        {
+          "name": "Route E",
+          "colorHexCode": "#bf635f",
+          "busTimes": [
+            8.1
+          ]
+        },
+        {
+          "name": "Route F",
+          "colorHexCode": "#60b177",
+          "busTimes": [
+            3.9
+          ]
+        },
+        {
+          "name": "Route W",
+          "colorHexCode": "#f2a93b",
+          "busTimes": []
+        }
+      ]
+    }
+  }
+}

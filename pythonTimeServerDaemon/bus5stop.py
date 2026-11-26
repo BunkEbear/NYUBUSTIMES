@@ -14,16 +14,16 @@ def find_bus_path(lat, lon, heading, route, max_dist_m=500.0, tie_margin_m=10.0,
         [bus_point, bend, bend, ..., station_point]
     The list contains only (x, y) = (lon, lat) coordinates, never strings. The
     last point is the next station (or the end of the route if none is ahead).
-    bus_point is the bus snapped onto the line.
+    bus_point is the bus's actual position. If it is off the line, the next
+    point is its closest rejoining point on the route.
 
     How it works
     1. The route list is turned into nodes (a point plus any stop names that
        followed it). Consecutive nodes are the polyline segments.
     0. Buses are IGNORED (an empty list [] is returned, no error) if the inputs
        are missing/non-numeric, the position is outside `nyc_bbox`
-       (south, north, west, east; pass None to disable the check), or the bus is
-       more than `max_dist_m` from every segment. An empty list is falsy, so
-       `if path:` tells you whether the bus was usable.
+       (south, north, west, east; pass None to disable the check). An empty list
+       is falsy, so `if path:` tells you whether the bus was usable.
     2. The bus is matched to the closest route segment.
     3. Direction is always "forward" (towards the END of the list).
     4. Walking from the bus in that direction, every node is added until one
@@ -37,7 +37,7 @@ def find_bus_path(lat, lon, heading, route, max_dist_m=500.0, tie_margin_m=10.0,
        list instead just ends at the end of the route if no stop is ahead.
 
     return_info=True returns (path, info). For an ignored bus that is
-    ([], {"skipped": "bad_input" | "outside_nyc" | "too_far_from_route"}).
+    ([], {"skipped": "bad_input" | "outside_nyc"}).
     Otherwise info is a dict with the matched
     segment's node indexes, direction, distance to the line and the station name
     (None if none was found). heading_diff_deg is retained as None for caller
@@ -95,8 +95,6 @@ def find_bus_path(lat, lon, heading, route, max_dist_m=500.0, tie_margin_m=10.0,
     if not cands:
         raise ValueError("route has no usable segments")
     dmin = min(c[0] for c in cands)
-    if dmin > max_dist_m:
-        return skip("too_far_from_route")
 
     # --- 2. pick the closest segment -----------------------------------------
     d, i, snap = min(cands, key=lambda candidate: (candidate[0], candidate[1]))
@@ -107,9 +105,12 @@ def find_bus_path(lat, lon, heading, route, max_dist_m=500.0, tie_margin_m=10.0,
 
 
     # --- 4. walk to the next station -----------------------------------------
-    path = [snap]
-    station = None
+    path = [bus]
+    bx, by = m(bus)
     sx, sy = m(snap)
+    if math.hypot(bx - sx, by - sy) >= eps_m:
+        path.append(snap)
+    station = None
 
     for k in range(n + 1):   # n + 1 so a full lap can return to the bus's own stop
         if loop:
